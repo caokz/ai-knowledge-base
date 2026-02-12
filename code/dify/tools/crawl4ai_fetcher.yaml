@@ -1,0 +1,429 @@
+identity:
+  name: crawl4ai_fetcher
+  author: AI Assistant
+  label:
+    en_US: Crawl4AI Web Fetcher
+    zh_Hans: Crawl4AI网页爬取器
+  description:
+    en_US: Fetch web pages and convert to high-quality Markdown using Crawl4AI engine
+    zh_Hans: 使用Crawl4AI引擎爬取网页并转换为高质量Markdown格式
+  icon: spider
+  tags:
+    - web
+    - scraping
+    - markdown
+    - crawler
+
+tools:
+  - version: 1.0.0
+    identity:
+      name: crawl4ai_fetcher
+      author: AI Assistant
+      label:
+        en_US: Crawl4AI Web Fetcher
+        zh_Hans: Crawl4AI网页爬取器
+    description:
+      en_US: |
+        Fetch web pages and convert to high-quality Markdown using Crawl4AI engine.
+        Features:
+        - JavaScript rendering with Playwright
+        - Smart CSS filtering for clean content
+        - High-quality Markdown conversion
+        - Screenshot generation support
+        - Media extraction capabilities
+      zh_Hans: |
+        使用Crawl4AI引擎爬取网页并转换为高质量Markdown格式。
+        特性：
+        - 基于Playwright的JavaScript渲染
+        - 智能CSS过滤获取纯净内容
+        - 高质量Markdown转换
+        - 支持截图生成
+        - 媒体文件提取
+    parameters:
+      - name: urls
+        type: array
+        required: true
+        label:
+          en_US: Target URLs
+          zh_Hans: 目标URL列表
+        human_description:
+          en_US: List of web page URLs to crawl
+          zh_Hans: 需要爬取的网页URL列表
+        llm_description: List of URLs to fetch and convert to Markdown
+        form: llm
+        items:
+          type: string
+        default: []
+
+      - name: crawler_params
+        type: object
+        required: false
+        label:
+          en_US: Crawler Parameters
+          zh_Hans: 爬虫参数
+        human_description:
+          en_US: Parameters controlling crawler behavior
+          zh_Hans: 控制爬虫行为的参数
+        llm_description: Configuration for the web crawler including browser settings, timeouts, and content filtering
+        form: llm
+        default:
+          bypass_cache: false
+          headless: true
+          browser_type: chromium
+          verbose: false
+          timeout: 30000
+          remove_overlay_elements: true
+          word_count_threshold: 10
+        properties:
+          bypass_cache:
+            type: boolean
+            label:
+              en_US: Bypass Cache
+              zh_Hans: 绕过缓存
+            description:
+              en_US: Ignore cache and re-fetch the page
+              zh_Hans: 忽略缓存重新获取页面
+            default: false
+
+          headless:
+            type: boolean
+            label:
+              en_US: Headless Mode
+              zh_Hans: 无头模式
+            description:
+              en_US: Run browser in headless mode
+              zh_Hans: 使用无头浏览器模式
+            default: true
+
+          browser_type:
+            type: string
+            label:
+              en_US: Browser Type
+              zh_Hans: 浏览器类型
+            description:
+              en_US: Browser engine to use
+              zh_Hans: 使用的浏览器引擎
+            enum: ["chromium", "firefox", "webkit"]
+            default: "chromium"
+
+          verbose:
+            type: boolean
+            label:
+              en_US: Verbose Logging
+              zh_Hans: 详细日志
+            description:
+              en_US: Enable verbose logging
+              zh_Hans: 启用详细日志输出
+            default: false
+
+          timeout:
+            type: number
+            label:
+              en_US: Timeout (ms)
+              zh_Hans: 超时时间(毫秒)
+            description:
+              en_US: Page load timeout in milliseconds
+              zh_Hans: 页面加载超时时间
+            default: 30000
+            min: 5000
+            max: 120000
+
+          wait_for:
+            type: string
+            label:
+              en_US: Wait For Selector
+              zh_Hans: 等待选择器
+            description:
+              en_US: CSS selector to wait for before extraction
+              zh_Hans: 等待特定CSS选择器加载完成
+            default: ""
+
+          remove_overlay_elements:
+            type: boolean
+            label:
+              en_US: Remove Overlay Elements
+              zh_Hans: 移除覆盖元素
+            description:
+              en_US: Remove floating buttons, popups, overlays
+              zh_Hans: 移除浮动按钮、弹窗等覆盖元素
+            default: true
+
+          word_count_threshold:
+            type: number
+            label:
+              en_US: Word Count Threshold
+              zh_Hans: 最小字数阈值
+            description:
+              en_US: Filter pages with fewer words
+              zh_Hans: 过滤掉字数少于该值的页面
+            default: 10
+
+          exclude_tags:
+            type: array
+            label:
+              en_US: Exclude HTML Tags
+              zh_Hans: 排除HTML标签
+            description:
+              en_US: HTML tags to exclude from extraction
+              zh_Hans: 要排除的HTML标签
+            default: ["nav", "footer", "aside", "header"]
+            items:
+              type: string
+
+          include_patterns:
+            type: array
+            label:
+              en_US: URL Include Patterns
+              zh_Hans: URL包含模式
+            description:
+              en_US: Glob patterns for URLs to include (for link discovery)
+              zh_Hans: 要包含的URL的Glob模式(用于链接发现)
+            default: []
+            items:
+              type: string
+
+          exclude_patterns:
+            type: array
+            label:
+              en_US: URL Exclude Patterns
+              zh_Hans: URL排除模式
+            description:
+              en_US: Glob patterns for URLs to exclude (for link discovery)
+              zh_Hans: 要排除的URL的Glob模式(用于链接发现)
+            default: []
+            items:
+              type: string
+
+          max_depth:
+            type: number
+            label:
+              en_US: Max Depth
+              zh_Hans: 最大深度
+            description:
+              en_US: Maximum depth for link discovery (0 for no recursion)
+              zh_Hans: 链接发现的最大深度(0表示不递归)
+            default: 0
+            min: 0
+            max: 10
+
+      - name: markdown_params
+        type: object
+        required: false
+        label:
+          en_US: Markdown Parameters
+          zh_Hans: Markdown参数
+        human_description:
+          en_US: Parameters controlling Markdown conversion
+          zh_Hans: 控制Markdown转换的参数
+        llm_description: Configuration for Markdown generation and formatting
+        form: llm
+        default:
+          include_links: false
+          ignore_images: true
+          screenshot: false
+          html2tex: false
+          skip_external_links: true
+        properties:
+          include_links:
+            type: boolean
+            label:
+              en_US: Include Links
+              zh_Hans: 保留链接
+            description:
+              en_US: Keep links in Markdown output
+              zh_Hans: 在Markdown中保留链接
+            default: false
+
+          ignore_images:
+            type: boolean
+            label:
+              en_US: Ignore Images
+              zh_Hans: 忽略图片
+            description:
+              en_US: Skip images in the output
+              zh_Hans: 跳过图片内容
+            default: true
+
+          screenshot:
+            type: boolean
+            label:
+              en_US: Generate Screenshot
+              zh_Hans: 生成截图
+            description:
+              en_US: Capture page screenshot
+              zh_Hans: 生成页面截图
+            default: false
+
+          html2tex:
+            type: boolean
+            label:
+              en_US: HTML Tables to LaTeX
+              zh_Hans: HTML表格转LaTeX
+            description:
+              en_US: Convert HTML tables to LaTeX format
+              zh_Hans: 将HTML表格转换为LaTeX格式
+            default: false
+
+          skip_external_links:
+            type: boolean
+            label:
+              en_US: Skip External Links
+              zh_Hans: 跳过外部链接
+            description:
+              en_US: Only process links from the same domain
+              zh_Hans: 只处理同域名的链接
+            default: true
+
+          main_content_strategy:
+            type: string
+            label:
+              en_US: Main Content Strategy
+              zh_Hans: 主内容提取策略
+            description:
+              en_US: Strategy for extracting main content
+              zh_Hans: 提取主要内容的策略
+            enum: ["none", "basic", "advanced", "machine-learning"]
+            default: "basic"
+
+    endpoints:
+      - name: crawl4ai_api
+        type: write
+        method: post
+        url: "{{CRAWL4AI_API_URL}}/crawl"
+        headers:
+          Content-Type: application/json
+        body:
+          type: json
+          json_builder:
+            urls: "{{urls}}"
+            bypass_cache: "{{crawler_params.bypass_cache}}"
+            headless: "{{crawler_params.headless}}"
+            browser_type: "{{crawler_params.browser_type}}"
+            verbose: "{{crawler_params.verbose}}"
+            timeout: "{{crawler_params.timeout}}"
+            {% if crawler_params.wait_for %}wait_for: "{{crawler_params.wait_for}}"{% endif %}
+            remove_overlay_elements: "{{crawler_params.remove_overlay_elements}}"
+            word_count_threshold: "{{crawler_params.word_count_threshold}}"
+            {% if crawler_params.exclude_tags %}exclude_tags: {{crawler_params.exclude_tags}}{% endif %}
+            {% if crawler_params.include_patterns %}include_patterns: {{crawler_params.include_patterns}}{% endif %}
+            {% if crawler_params.exclude_patterns %}exclude_patterns: {{crawler_params.exclude_patterns}}{% endif %}
+            max_depth: "{{crawler_params.max_depth}}"
+            markdown_generator: true
+            markdown_options:
+              include_links: "{{markdown_params.include_links}}"
+              ignore_images: "{{markdown_params.ignore_images}}"
+              screenshot: "{{markdown_params.screenshot}}"
+              html2tex: "{{markdown_params.html2tex}}"
+              skip_external_links: "{{markdown_params.skip_external_links}}"
+              main_content_strategy: "{{markdown_params.main_content_strategy}}"
+
+    output:
+      - name: results
+        type: array
+        label:
+          en_US: Crawl Results
+          zh_Hans: 爬取结果
+        description:
+          en_US: Array of crawl results with Markdown content
+          zh_Hans: 包含Markdown内容的爬取结果数组
+        items:
+          type: object
+          properties:
+            url:
+              type: string
+              label:
+                en_US: URL
+                zh_Hans: URL
+            markdown:
+              type: string
+              label:
+                en_US: Markdown Content
+                zh_Hans: Markdown内容
+            success:
+              type: boolean
+              label:
+                en_US: Success
+                zh_Hans: 成功标志
+            status_code:
+              type: number
+              label:
+                en_US: Status Code
+                zh_Hans: HTTP状态码
+            error_message:
+              type: string
+              label:
+                en_US: Error Message
+                zh_Hans: 错误信息
+            title:
+              type: string
+              label:
+                en_US: Page Title
+                zh_Hans: 页面标题
+            media:
+              type: object
+              label:
+                en_US: Media Info
+                zh_Hans: 媒体信息
+              properties:
+                images:
+                  type: array
+                  items:
+                    type: string
+                videos:
+                  type: array
+                  items:
+                    type: string
+            links:
+              type: object
+              label:
+                en_US: Links Info
+                zh_Hans: 链接信息
+              properties:
+                internal:
+                  type: array
+                  items:
+                    type: string
+                external:
+                  type: array
+                  items:
+                    type: string
+
+    provider_env_prefix: CRAWL4AI
+
+    environment:
+      - name: CRAWL4AI_API_URL
+        required: true
+        label:
+          en_US: Crawl4AI API URL
+          zh_Hans: Crawl4AI服务地址
+        description:
+          en_US: The base URL of the Crawl4AI API service
+          zh_Hans: Crawl4AI API服务的基础URL
+        default: "http://crawl4ai:11235"
+        type: string
+
+      - name: CRAWL4AI_TIMEOUT
+        required: false
+        label:
+          en_US: API Timeout
+          zh_Hans: API超时时间
+        description:
+          en_US: Request timeout in seconds
+          zh_Hans: 请求超时时间(秒)
+        default: "120"
+        type: string
+
+      - name: CRAWL4AI_MAX_RETRIES
+        required: false
+        label:
+          en_US: Max Retries
+          zh_Hans: 最大重试次数
+        description:
+          en_US: Maximum number of retry attempts
+          zh_Hans: 最大重试尝试次数
+        default: "3"
+        type: string
+
+    settings:
+      model:
+        enabled: false

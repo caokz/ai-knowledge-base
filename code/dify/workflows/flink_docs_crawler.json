@@ -1,0 +1,350 @@
+{
+  "app": {
+    "name": "Flink文档爬取器",
+    "description": "从Flink官方文档站点爬取、清洗并输出高质量Markdown文档",
+    "mode": "workflow",
+    "icon": "\ud83d\udd77",
+    "icon_background": "#4F46E5"
+  },
+  "workflow": {
+    "version": "1.0.0",
+    "environment_variables": [
+      {
+        "name": "CRAWL4AI_API_URL",
+        "value": "http://crawl4ai:11235",
+        "description": "Crawl4AI API服务地址"
+      },
+      {
+        "name": "OUTPUT_DIR",
+        "value": "/data/flink-docs",
+        "description": "输出目录"
+      },
+      {
+        "name": "BATCH_SIZE",
+        "value": "50",
+        "description": "每批处理的URL数量"
+      },
+      {
+        "name": "MAX_CONCURRENT",
+        "value": "3",
+        "description": "最大并发批次数"
+      }
+    ],
+    "conversation_variables": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "position": {
+            "x": 80,
+            "y": 200
+          },
+          "data": {
+            "title": "开始",
+            "type": "start",
+            "variables": [
+              {
+                "variable": "base_url",
+                "type": "string",
+                "max_length": 256,
+                "required": true,
+                "label": "基础URL",
+                "value": "https://nightlies.apache.org/flink/flink-docs-stable"
+              },
+              {
+                "variable": "language",
+                "type": "select",
+                "required": true,
+                "label": "语言",
+                "options": [
+                  "zh",
+                  "en"
+                ],
+                "value": "zh"
+              },
+              {
+                "variable": "batch_size",
+                "type": "number",
+                "required": false,
+                "label": "批次大小",
+                "value": 50,
+                "min": 10,
+                "max": 100
+              },
+              {
+                "variable": "exclude_patterns",
+                "type": "array",
+                "required": false,
+                "label": "排除模式",
+                "value": [
+                  "**/api/**",
+                  "**/release-notes/**"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "sitemap_parser",
+          "type": "code",
+          "position": {
+            "x": 320,
+            "y": 200
+          },
+          "data": {
+            "title": "解析Sitemap",
+            "type": "code",
+            "code_language": "python3",
+            "code": "import xml.etree.ElementTree as ET\nimport requests\nfrom typing import List, Dict\n\ndef main(base_url: str, language: str = \"zh\") -> Dict:\n    \"\"\"解析Flink文档sitemap.xml\"\"\"\n    sitemap_url = f\"{base_url}/sitemap.xml\"\n    \n    response = requests.get(sitemap_url, timeout=30)\n    response.raise_for_status()\n    \n    root = ET.fromstring(response.content)\n    namespace = {'ns': 'http://www.sitemaps.org/schemas/sitemap/0.9'}\n    \n    url_list = []\n    language_prefix = f\"/{language}/docs/\" if language else \"/docs/\"\n    \n    for url_elem in root.findall('.//ns:url/ns:loc', namespace):\n        url = url_elem.text\n        if language_prefix in url:\n            if '/api/' not in url:\n                url_list.append(url)\n    \n    return {\n        \"url_list\": url_list,\n        \"total_count\": len(url_list)\n    }",
+            "outputs": {
+              "url_list": {
+                "type": "array",
+                "children": {
+                  "type": "string"
+                }
+              },
+              "total_count": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "id": "batch_splitter",
+          "type": "code",
+          "position": {
+            "x": 560,
+            "y": 200
+          },
+          "data": {
+            "title": "分批处理",
+            "type": "code",
+            "code_language": "python3",
+            "code": "def main(url_list: List[str], batch_size: int) -> Dict:\n    \"\"\"将URL列表分割成批次\"\"\"\n    batches = [url_list[i:i + batch_size] \n               for i in range(0, len(url_list), batch_size)]\n    \n    return {\n        \"batches\": batches,\n        \"batch_count\": len(batches)\n    }",
+            "outputs": {
+              "batches": {
+                "type": "array",
+                "children": {
+                  "type": "array",
+                  "children": {
+                    "type": "string"
+                  }
+                }
+              },
+              "batch_count": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "id": "iteration",
+          "type": "iteration",
+          "position": {
+            "x": 800,
+            "y": 200
+          },
+          "data": {
+            "title": "批次迭代",
+            "type": "iteration",
+            "iterator_selector": ["batch_splitter", "batches"],
+            "output_selector": ["iteration", "output"],
+            "is_parallel": true,
+            "concurrency": 3,
+            "error_handle_mode": "continueOnError",
+            "nodes": [
+              {
+                "id": "crawl4ai_call",
+                "type": "tool",
+                "position": {
+                  "x": 100,
+                  "y": 100
+                },
+                "data": {
+                  "title": "调用Crawl4AI",
+                  "type": "tool",
+                  "provider_id": "crawl4ai_fetcher",
+                  "provider_type": "custom",
+                  "tool_name": "crawl4ai_fetcher",
+                  "tool_parameters": {
+                    "urls": "{{current_item}}",
+                    "crawler_params": {
+                      "wait_for": "pre.code",
+                      "remove_overlay_elements": true,
+                      "exclude_tags": ["nav", "footer", "aside", ".sidebar"],
+                      "timeout": 30000
+                    },
+                    "markdown_params": {
+                      "include_links": false,
+                      "ignore_images": true,
+                      "skip_external_links": true
+                    }
+                  }
+                }
+              },
+              {
+                "id": "content_cleaner",
+                "type": "llm",
+                "position": {
+                  "x": 350,
+                  "y": 100
+                },
+                "data": {
+                  "title": "内容清洗",
+                  "type": "llm",
+                  "model": {
+                    "provider": "openai",
+                    "name": "gpt-4o",
+                    "mode": "chat",
+                    "completion_params": {
+                      "temperature": 0.1,
+                      "top_p": 1,
+                      "max_tokens": 8000
+                    }
+                  },
+                  "prompt_template": [
+                    {
+                      "role": "system",
+                      "text": "你是一个大数据技术文档专家。请处理以下从Flink官方文档爬取的Markdown内容。\n\n## 任务要求\n\n1. **删除导航元素**：移除侧边栏、顶部导航栏、版本选择器、面包屑导航、页脚等非正文内容\n2. **保留核心内容**：保留所有标题、正文、代码块、表格、图表说明\n3. **代码块处理**：确保所有代码块（Java、Scala、SQL、Python、YAML等）格式完整\n4. **元数据添加**：为文档添加结构化YAML元数据头部\n\n## 元数据模板\n\n```yaml\n---\ntitle: [从标题提取的文章标题]\ncategory: [从URL路径提取的分类]\nversion: [Flink版本]\nlanguage: zh\nsource_url: [原始URL]\ncrawled_at: [当前时间]\n---\n```\n\n请输出清洗后的完整Markdown文档，包含元数据头部。"
+                    },
+                    {
+                      "role": "user",
+                      "text": "URL: {{#crawl4ai_call.results#}}\n\nRaw Markdown:\n{{#crawl4ai_call.results#}}\n\n请输出清洗后的完整Markdown文档。"
+                    }
+                  ],
+                  "memory": null,
+                  "context": {
+                    "enabled": false
+                  },
+                  "vision": {
+                    "enabled": false
+                  }
+                }
+              },
+              {
+                "id": "save_file",
+                "type": "code",
+                "position": {
+                  "x": 600,
+                  "y": 100
+                },
+                "data": {
+                  "title": "保存文件",
+                  "type": "code",
+                  "code_language": "python3",
+                  "code": "import os\nfrom datetime import datetime\n\ndef main(url: str, markdown: str, output_dir: str = \"/data/flink-docs\") -> Dict:\n    \"\"\"保存清洗后的Markdown文件\"\"\"\n    # 从URL生成文件路径\n    path_parts = url.replace('https://nightlies.apache.org/flink/flink-docs-stable/', '').split('/')\n    path_parts = [p for p in path_parts if p and p not in ['index.html', '']]\n    \n    # 构建文件路径\n    if path_parts:\n        file_path = os.path.join(output_dir, '/'.join(path_parts[:-1]) + '.md')\n    else:\n        file_path = os.path.join(output_dir, 'index.md')\n    \n    # 确保目录存在\n    os.makedirs(os.path.dirname(file_path), exist_ok=True)\n    \n    # 写入文件\n    with open(file_path, 'w', encoding='utf-8') as f:\n        f.write(markdown)\n    \n    return {\n        'success': True,\n        'file_path': file_path,\n        'url': url\n    }",
+                  "outputs": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "file_path": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "variables": [
+                    {
+                      "variable": "output_dir",
+                      "value": "{{#environment.variables.OUTPUT_DIR#}}"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "aggregator",
+          "type": "code",
+          "position": {
+            "x": 1040,
+            "y": 200
+          },
+          "data": {
+            "title": "结果汇总",
+            "type": "code",
+            "code_language": "python3",
+            "code": "def main(all_results: List[Dict]) -> Dict:\n    \"\"\"汇总所有处理结果\"\"\"\n    total = len(all_results)\n    success = sum(1 for r in all_results if r.get('success', False))\n    failed = total - success\n    \n    return {\n        'total_processed': total,\n        'successful': success,\n        'failed': failed,\n        'success_rate': f'{(success/total*100):.2f}%' if total > 0 else '0%',\n        'files_created': [r.get('file_path') for r in all_results if r.get('success')]\n    }",
+            "outputs": {
+              "total_processed": {
+                "type": "number"
+              },
+              "successful": {
+                "type": "number"
+              },
+              "failed": {
+                "type": "number"
+              },
+              "success_rate": {
+                "type": "string"
+              },
+              "files_created": {
+                "type": "array",
+                "children": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "end",
+          "type": "end",
+          "position": {
+            "x": 1280,
+            "y": 200
+          },
+          "data": {
+            "title": "完成",
+            "type": "end",
+            "outputs": [
+              {
+                "variable": "status",
+                "value_selector": ["aggregator", "total_processed"],
+                "value": "completed"
+              },
+              {
+                "variable": "summary",
+                "value_selector": ["aggregator"]
+              },
+              {
+                "variable": "output_directory",
+                "value": "/data/flink-docs"
+              }
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "start-sitemap_parser",
+          "source": "start",
+          "target": "sitemap_parser"
+        },
+        {
+          "id": "sitemap_parser-batch_splitter",
+          "source": "sitemap_parser",
+          "target": "batch_splitter"
+        },
+        {
+          "id": "batch_splitter-iteration",
+          "source": "batch_splitter",
+          "target": "iteration"
+        },
+        {
+          "id": "iteration-aggregator",
+          "source": "iteration",
+          "target": "aggregator"
+        },
+        {
+          "id": "aggregator-end",
+          "source": "aggregator",
+          "target": "end"
+        }
+      ]
+    }
+  }
+}
